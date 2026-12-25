@@ -325,7 +325,7 @@ function render(force){
       h('dl',{cls:'facts'},...f('limit',x.t==='r'&&x.v?`${x.v} ${T('kmh')}`:0),...f('ago',x.t==='q'?`${Math.max(0,Math.round((Date.now()-x.at)/60000))} ${T('minago')}`:0),...f('height',ev),...f('people',x.p?num(x.p):0),...f('phone',x.ph),...f('site',x.w&&/^https?:/.test(x.w)?h('dd',{dir:'ltr'},h('a',{href:x.w,target:'_blank',rel:'noopener'},x.w.replace(/^https?:\/\/(www\.)?/,'').split('/')[0])):0),...f('coords',`${x.c[1].toFixed(5)}, ${x.c[0].toFixed(5)}`)),
       h('div',{cls:'acts'},h('button',{cls:'go',on:()=>plan('b',x)},T('to')),h('button',{on:()=>plan('a',x)},T('from')),
         ...(x.t==='u'?[h('button',{on:()=>form({id:x.id,name:x.n[0],kind:x.k,phone:x.ph,note:x.note,c:x.c})},T('edit')),delBtn(x)]:[h('button',{on:()=>form({c:x.c,name:x.n?nm(x.n):'',phone:x.ph||''})},T('keep')),x.t==='r'&&canEdit()&&rdDel(x),...(x.t==='q'?voteBtns(x):[]),canEdit()&&(x.ref||x.aid)&&h('button',{on:()=>openFix(x)},T('fix')),canEdit()&&x.t==='m'&&h('button',{on:()=>openFix({c:x.c})},T('addall'))]),cb));
-    if(x.t==='r'&&x.k==='light'){if(!timed(x))out.splice(out.findIndex(e=>e?.classList?.contains('head'))+1,0,h('div',{cls:'untimed'},h('p',{},T('notimer')),h('button',{type:'button','aria-pressed':String(demo===refOf(x.c)),on:()=>{demo=demo===refOf(x.c)?null:refOf(x.c);setArms();render()}},T(demo===refOf(x.c)?'demooff':'demoon'))));if(canEdit())out.push(timerBox(x,null))}
+    if(x.t==='r'&&x.k==='light'){const top=out.findIndex(e=>e?.classList?.contains('head'))+1;if(canEdit())out.splice(top,0,timerBox(x,null));if(!timed(x))out.splice(top,0,h('div',{cls:'untimed'},h('p',{},T('notimer')),h('button',{type:'button','aria-pressed':String(demo===refOf(x.c)),on:()=>{demo=demo===refOf(x.c)?null:refOf(x.c);setArms();render()}},T(demo===refOf(x.c)?'demooff':'demoon'))))}
     if(x.t==='m'&&self.dzReports)out.push(h('h3',{},T('report')),repBtns(k=>sendReport(k,x.c)));
     if(x.note)out.splice(2,0,h('p',{cls:'note',dir:'auto'},x.note))}
   else if(view==='route'){const nmE=e=>e?(e.n?nm(e.n):T('point')):T('pick'),end=k=>h('button',{'aria-pressed':String(rt.on===k),on:()=>{rt.on=rt.on===k?null:k;render()}},h('span',{},T(k)),nmE(rt[k]));
@@ -333,7 +333,7 @@ function render(force){
     if(rt.a&&rt.b){const r=rt.r;if(r===undefined)out.push(h('p',{cls:'soft',style:'margin-top:16px'},T('wait')));else if(!r)out.push(h('p',{cls:'soft',style:'margin-top:16px'},T('noroute')));else{
       out.push(h('div',{cls:'big'},h('strong',{},time(r.t)),h('span',{},km(r.d))));
       if(rt.ways?.length>1)out.push(h('div',{cls:'ways',role:'group'},...rt.ways.map(x=>{const q=Math.round((x.t-rt.ways[0].t)/60);return h('button',{'aria-pressed':String(x===r),on:()=>takeWay(x)},h('b',{},time(x.t)),h('span',{},x===rt.ways[0]?T('best'):q<1?T('sametime'):`+${q} ${T('moremin')}`),h('small',{},`${km(x.d)} · ${lightsN(x.lights)}`))})));
-      const on=along(r);out.push(h('div',{cls:'onway'},...Object.keys(RD).map(k=>h('span',{title:T(k)},rdDot(k),h('b',{},self.dzHost?.counts&&k!=='light'?'?':String(on.filter(x=>x.k===k).length)),h('small',{},T(k))))),h('div',{cls:'acts',style:'margin-top:12px'},h('button',{cls:'go',on:startDrive},T('drive'))),h('p',{cls:'msg',id:'gpsmsg',role:'status'}));if(r.e)out.push(...profile(r.e));
+      const on=along(r);out.push(h('div',{cls:'onway'},...Object.keys(RD).map(k=>h('span',{title:T(k)},rdDot(k),h('b',{},self.dzHost?.counts&&k!=='light'?'?':String(on.filter(x=>x.k===k).length)),h('small',{},T(k))))),h('div',{cls:'acts',style:'margin-top:12px'},h('button',{cls:'go',on:startDrive},T('drive')),h('button',{on:()=>{if(self.dzHost&&!dzHost.active()){dzHost.show();return}Voice.wake();if(lang==='ku')Voice.load();begin(rt.r,true)}},T('seeprev'))),h('p',{cls:'msg',id:'gpsmsg',role:'status'}));if(r.e)out.push(...profile(r.e));
       if(r.turns.length)out.push(h('details',{cls:'steps'},h('summary',{},`${T('steps')} (${r.turns.length})`),h('ol',{},...r.turns.map(t=>h('li',{},arrow(t.type),h('span',{},turnText(t),t.n!=null&&h('small',{dir:'auto'},nm(D.names[t.n]))),h('span',{cls:'soft'},km(t.at)))))));
       const m=new Map;r.ways.forEach(x=>{if(x.n!=null){const k=nm(D.names[x.n]);m.set(k,(m.get(k)||0)+x.d)}});const l=[...m].filter(x=>x[1]>Math.max(300,r.d*.02)).slice(0,8);
       if(l.length)out.push(h('h3',{},T('via')),h('ul',{cls:'way'},...l.map(([n,d])=>h('li',{},h('span',{dir:'auto'},n),h('span',{},km(d))))));
@@ -342,7 +342,7 @@ function render(force){
     out.push(h('div',{cls:'cities'},...['duhok','zakho','all'].map(k=>h('button',{on:fit(k)},T(k)))),
       h('div',{cls:'head',style:'margin-top:18px'},h('h3',{style:'margin:0'},T('rd')),h('label',{cls:'sw'},(()=>{const i=h('input',{type:'checkbox',id:'rdshow'});i.checked=showRd;i.onchange=()=>{showRd=i.checked;map.setLayoutProperty('rd','visibility',showRd?'visible':'none')};return i})(),T('show'))),
       h('table',{},h('thead',{},h('tr',{},h('th'),...['duhok','zakho','region'].map(k=>h('th',{scope:'col'},T(k))))),h('tbody',{},...Object.keys(RD).map(k=>h('tr',{},h('th',{scope:'row'},rdDot(k),T(k)),...[AREA.duhok,AREA.zakho,null].map((a,i)=>h('td',{},String(details.filter(x=>x.k===k&&(!a||x.c[0]>a[0]&&x.c[0]<a[2]&&x.c[1]>a[1]&&x.c[1]<a[3])).length+(self.dzHost?.counts?.[k]?.[i]||0)))))))),
-      h('div',{cls:'acts col',style:'margin-top:10px'},(!self.dzHost||dzHost.admin())&&h('button',{on:startSurvey},svg('M12 5v14M5 12h14'),T('rdadd')),h('button',{cls:'go',on:startDrive},T('drive'))),self.dzHost&&!dzHost.active()&&h('p',{cls:'soft locked'},T(dzHost.native?'lockedapp':'locked')),h('p',{cls:'msg',id:'gpsmsg',role:'status'}),
+      h('div',{cls:'acts col',style:'margin-top:10px'},h('button',{cls:'go',on:startDrive},T('drive')),h('button',{on:openTimers},svg('M9 2h6M12 6a8 8 0 1 0 0 16a8 8 0 0 0 0-16M12 10v4l2.500 2'),T('timers')),(!self.dzHost||dzHost.admin())&&h('button',{id:'survey',on:startSurvey},svg('M12 5v14M5 12h14'),T('rdadd'))),self.dzHost&&!dzHost.active()&&h('p',{cls:'soft locked'},T(dzHost.native?'lockedapp':'locked')),h('p',{cls:'msg',id:'gpsmsg',role:'status'}),
       h('h3',{style:'margin-top:4px'},T('mine')),mine.length?h('ul',{cls:'list'},...mine.map(x=>row(x,()=>open(x)))):h('p',{cls:'soft'},T(mState==='ok'?'addhint':mState==='wait'?'mwait':'moff')),
       h('div',{cls:'acts',style:'margin-top:10px'},h('button',{on:startAdd},svg('M12 5v14M5 12h14'),T('add'))),h('h3',{},T('show')),
       h('div',{cls:'cats'},...['sight','food','cafe','hotel','health','shop','fuel','service','school','worship','bank','lot','gov','peak'].map(k=>h('button',{'aria-pressed':String(cat===k),on:()=>{cat=cat===k?null:k;setCat();render()}},dot(k),T(k)))));
@@ -435,6 +435,8 @@ const bearing=(a,b)=>{const q=Math.cos(a[1]*Math.PI/180);return(Math.atan2((b[0]
 const turn=(a,b)=>Math.abs((a-b+540)%360-180);
 const pointAt=(r,m)=>{let lo=1,hi=r.at.length-1;while(lo<hi){const c=lo+hi>>1;r.at[c]<m?lo=c+1:hi=c}const s=r.at[lo]-r.at[lo-1],f=s?Math.max(0,Math.min(1,(m-r.at[lo-1])/s)):0,a=r.line[lo-1],b=r.line[lo]||a;return[[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f],lo]};
 const segAt=(r,i)=>{let s=r.segs[0];for(const q of r.segs){if(q.i<i)s=q;else break}return s};
+// the light nearest to me, or to the middle of the map, with the timing tool open
+function openTimers(){const m=map.getCenter(),c=me?.c||[m.lng,m.lat];const x=details.filter(x=>x.k==='light').map(x=>[Router.dist(c,x.c),x]).sort((a,b)=>a[0]-b[0])[0]?.[1];if(x){open(x);const t=document.querySelector('.timer');if(t)t.open=true}}
 function startDrive(){
   if(drv)return;if(self.dzHost&&!dzHost.active()){dzHost.show();return}const r=view==='route'&&rt.r?rt.r:null,b=this,msg=$('gpsmsg');
   Voice.wake();if(lang==='ku')Voice.load();
@@ -496,12 +498,12 @@ function fix(p){const d=drv;if(!d||d.sim)return;const c=[p.coords.longitude,p.co
 function newWay(r){const d=drv;d.r=r;rt.r=r;map.setFilter('rlab',style().layers.find(l=>l.id==='rlab').filter);d.on=along(r);d.at=0;d.vm=0;d.w=0;d.rung.clear();d.said=null;d.key=null;put('route',fc([feat('LineString',r.line)]));rail()}
 function place(c,s){const d=drv;d.pos=c;if(!d.shown){d.shown=1;d.ring.setLngLat(c).addTo(map);d.car?.setLngLat(c).addTo(map)}
   const v=Math.round(d.speed);
-  const next=d.r?d.on.find(x=>x.at>d.at+4&&(x.k!=='light'||!lightNow(x))):[...details,...reports].map(x=>({...x,at:d.at+Router.dist(c,x.c)})).filter(x=>x.at-d.at<600&&(d.head==null||turn(bearing(c,x.c),d.head)<30)).sort((a,b)=>a.at-b.at)[0];
+  const next=d.r?d.on.find(x=>x.at>d.at+4&&(x.k!=='light'||!lightNow(x))):[...details,...reports].map(x=>({...x,at:d.at+Router.dist(c,x.c)})).filter(x=>x.at-d.at<600&&(d.head==null||turn(bearing(c,x.c),d.head)<30)&&(x.k!=='light'||d.head==null||!stateAt(x,d.head,Date.now()))).sort((a,b)=>a.at-b.at)[0];
   const m=next?next.at-d.at:1e9,show=next&&m<(next.k==='cam'?600:300),lim=show&&next.k==='cam'&&next.v?next.v:s?.v;
   $('v').textContent=v;$('hud').classList.toggle('over',!!lim&&v>lim+2);$('lim').hidden=!lim;$('lim').textContent=lim||'';
   if(lim&&v>lim+5){d.fast=d.fast||performance.now();if(performance.now()-d.fast>2500&&performance.now()-(d.told||-1e6)>25000){d.told=performance.now();tell(['slow'],T('slow'),'slow')}}else d.fast=0;
   const st=s&&s.n!=null?nm(D.names[s.n]):'';$('street').textContent=st;$('street').hidden=!st;const a=$('alert');a.hidden=!show;a.dataset.k=show?next.k:'';
-  if(show){const key=next.k+refOf(next.c);if(a.dataset.key!==key){a.dataset.key=key;$('aicon').replaceChildren(rdDot(next.k))}$('atext').textContent=T(next.k+'1');$('adist').textContent=km(Math.max(10,m));if(!d.rung.has(key)){d.rung.add(key);if(next.k!=='light')tell([next.k],`${T(next.k+'1')}. ${T('inm')} ${km(Math.max(10,m))}`,'alert')}}
+  if(show){const key=next.k+refOf(next.c);if(a.dataset.key!==key){a.dataset.key=key;$('aicon').replaceChildren(rdDot(next.k))}$('atext').textContent=T(next.k+'1')+(next.k==='light'?' · '+T('notimer'):'');$('adist').textContent=km(Math.max(10,m));if(!d.rung.has(key)){d.rung.add(key);if(next.k!=='light')tell([next.k],`${T(next.k+'1')}. ${T('inm')} ${km(Math.max(10,m))}`,'alert')}}
   else a.dataset.key='';
   guideTo(d);
   if(d.r){const left=d.r.t*(1-d.at/d.r.d),n=d.on.filter(x=>x.k==='light'&&x.at>d.at).length;$('eta').textContent=`${km(d.r.d-d.at)}  ${time(left)}`+(n?`  ·  ${lightsN(n)}`:'');
@@ -542,6 +544,7 @@ const fill=(m,s,cls,rot)=>{m.e.className='lamp '+(s?s.go?'go':s.wait?'wait':'no'
 // half of a road's drawn width, in metres, so that signals stand at its edge
 const roadHalf=(k,z,mpp)=>{const a=[16,15,13,11,9,7,6,6][k]??6,b=[96,90,78,64,54,38,38,38][k]??38,f=Math.max(0,Math.min(1.300,(1.5**(z-16)-1)/2.375));return(a+(b-a)*f)/2*mpp};
 const letter=s=>s?s.go?'g':s.wait?'a':'r':null;
+const lightAhead=()=>{const d=drv,p=d.vpos||d.pos;let b=null,m=330;for(const x of details){if(x.k!=='light'||Math.abs(x.c[1]-p[1])>.004||Math.abs(x.c[0]-p[0])>.005)continue;const q=Router.dist(p,x.c);if(q<m&&(q<18||turn(bearing(p,x.c),d.head)<48)){m=q;b=x}}return b};
 function lamps(){const d=drv;if(!d)return;const L=d.r?d.on.filter(x=>x.k==='light'&&x.at>d.vm-26&&x.at<d.at+900).slice(0,2):[],keep=new Set,z=map.getZoom(),mpp=78271.5*Math.cos(d.vpos[1]*Math.PI/180)/2**z,now=d.sim?d.now:Date.now(),B=map.getBearing();let tip='',top=null;d.st.lights=[];
   const place3=(k,c,hd,off,s,big,cls,rot)=>{keep.add(k);const m=pillFor(d.lm,k);if(d.scene&&!d.over)d.st.lights.push({key:k,c,head:hd,k:letter(s),off,lite:!big});fill(m,s,cls+(d.scene&&!d.over?' three':''),rot);
     let q=null;if(d.scene&&!d.over){const t=d.scene.tips.get(k);if(t)q=[t[0]*innerWidth,t[1]*innerHeight]}else if(big||z>16){const o=map.project(c);q=[o.x,o.y]}
@@ -557,6 +560,10 @@ function lamps(){const d=drv;if(!d)return;const L=d.r?d.on.filter(x=>x.k==='ligh
     if(!i&&x.at-d.vm<330&&!d.over)A.forEach((a,q)=>{if(q!==mine)place3(k+'/'+q,a.p,a.h,roadHalf(a.k,z,mpp)*(a.o?1:.9)+1.500*mpp,stateAt(x,a.h,now),false,' side',((a.h-B)%360+360)%360)});
     // advice never asks for more speed: only "ease off", or that this speed is right
     if(s&&!i){const far=stop-d.at,v=Math.max(d.speed,18)/3.6,eta=far/v;if(far>45&&far<600&&d.speed>15){const go=s.go?eta<s.left-2:eta>s.till+1;tip=go?'tipgreen':'tipred';if(!go&&far<320&&d.warned!==k&&d.tip==='tipred'){d.warned=k;tell(['tipred'],T('tipred'),'ok')}}else if(far>-3&&far<=45&&!s.go&&s.till<6)tip='tipgo'}});
+  // driving without a route: the junction straight ahead, with my light chosen by the way the car points
+  if(!d.r&&d.head!=null){const x=lightAhead();if(x){const k=refOf(x.c),A=armsOf(x),mine=armNear(A,d.head);
+    A.forEach((a,q)=>{const s=stateAt(x,a.h,now);if(q!==mine){if(!d.over)place3(k+'/'+q,a.p,a.h,roadHalf(a.k,z,mpp)*(a.o?1:.9)+1.500*mpp,s,false,' side',((a.h-B)%360+360)%360);return}
+      place3(k,a.p,a.h,roadHalf(a.k,z,mpp)+1.500*mpp,s,true,'',0);const far=Router.dist(d.vpos,a.p);if(s&&d.speed>15&&far>45&&turn(bearing(d.vpos,a.p),d.head)<40){const eta=far/(d.speed/3.6);tip=(s.go?eta<s.left-2:eta>s.till+1)?'tipgreen':'tipred'}})}}
   for(const[k,m]of d.lm)if(!keep.has(k)){m.e.remove();d.lm.delete(k)}
   if(tip!==d.tip){if(!d.tipT||performance.now()-d.tipT>900){d.tip=tip;d.tipT=performance.now()}}else d.tipT=performance.now();tip=d.tip||'';
   const e=$('tip');if(d.speed>(+$('lim').textContent||999)+2&&tip==='tipgreen')tip='';e.hidden=!tip;if(tip&&e.dataset.k!==tip){e.dataset.k=tip;e.textContent=T(tip)}else if(!tip)e.dataset.k=''}
