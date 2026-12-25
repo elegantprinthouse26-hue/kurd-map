@@ -86,7 +86,7 @@ const BOX={duhok:[[42.93,36.832],[43.075,36.888]],zakho:[[42.645,37.118],[42.735
 const empty=fc([]),D={};
 // the big layers are cut into tiles by a helper (tiles.js), so the page never holds all their shapes: [first zoom, last zoom]
 const BIG={land:[7,14],water:[7,14],major:[7,14],minor:[10,14],rlab:[11,14],bzakho:[13,15],bduhok:[13,15],lane:[14,15]},SPAN=[41.2,36,45.3,38];
-const helper=fetch('tiles.js').then(r=>{if(!r.ok)throw Error('tiles');return r.text()}).then(t=>{const w=new Worker(URL.createObjectURL(new Blob([t],{type:'text/javascript'})));w.onmessage=({data:m})=>{const q=asked.get(m.id);asked.delete(m.id);if(q)m.e?q[1](Error(m.e)):q[0]({data:m.b})};return w});
+const helper=fetch('tiles.js?v=90173930').then(r=>{if(!r.ok)throw Error('tiles');return r.text()}).then(t=>{const w=new Worker(URL.createObjectURL(new Blob([t],{type:'text/javascript'})));w.onmessage=({data:m})=>{const q=asked.get(m.id);asked.delete(m.id);if(q)m.e?q[1](Error(m.e)):q[0]({data:m.b})};return w});
 const asked=new Map;let askN=0,nameV=0;const tell2=(m,t)=>helper.then(w=>w.postMessage(m,t||[]));
 maplibregl.addProtocol('vt',(p,ac)=>new Promise((ok,no)=>{const[name,,z,x,y]=p.url.slice(5).split('/'),id=++askN;asked.set(id,[ok,no]);tell2({get:id,name,z:+z,x:+x,y:+y}).catch(no);
   ac.signal.addEventListener('abort',()=>{if(asked.delete(id)){tell2({drop:id});no(new DOMException('aborted','AbortError'))}})}));
@@ -356,10 +356,25 @@ function render(force){
 function delBtn(x){let armed=false;const b=h('button',{on:async()=>{if(!armed){armed=true;b.textContent=T('del2');b.classList.add('warn');setTimeout(()=>{armed=false;b.textContent=T('del');b.classList.remove('warn')},4000);return}
   b.disabled=true;try{const db=await dbReady;if(!db)throw Error('no db');await db.doc('places/'+x.id).delete();sel=null;view='home';mark();setMine(mine.filter(p=>p.id!==x.id))}catch(e){console.warn(e);b.disabled=false;b.after(h('p',{cls:'msg',role:'status'},T('nosave')))}}},T('del'));return b}
 function plan(k,x){const o=k==='a'?'b':'a';if(!rt[o]){rt.on=o}rt[k]=x;view='route';sel=null;mark();rt.a&&rt.b?(rt.on=null,go()):render()}
-function words(){document.documentElement.lang=lang;document.dir=lang==='en'?'ltr':'rtl';document.querySelectorAll('[data-t]').forEach(e=>e.textContent=T(e.dataset.t));$('q').placeholder=T('search');$('q').setAttribute('aria-label',T('search'));document.querySelectorAll('#lang button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.l===lang)));if(drv)labelsHud()}
+function words(){document.documentElement.lang=lang;document.dir=lang==='en'?'ltr':'rtl';document.querySelectorAll('[data-t]').forEach(e=>e.textContent=T(e.dataset.t));$('q').placeholder=T('search');$('q').setAttribute('aria-label',T('search'));$('me').setAttribute('aria-label',T('me'));document.querySelectorAll('#lang button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.l===lang)));if(drv)labelsHud()}
 document.querySelectorAll('#lang button').forEach(b=>b.onclick=()=>{const was=document.dir;lang=b.dataset.l;store.set('dz-lang',lang);words();if(wide()&&was!==document.dir)map.panBy([document.dir==='rtl'?330:-330,0],{animate:!still});labels();render(true)});
 $('q').oninput=()=>{$('body').classList.remove('shut');render()};
 $('q').onkeydown=e=>{if(e.key==='Enter'){const r=search($('q').value);if(r[0]){$('q').value='';$('q').blur();open(r[0])}}if(e.key==='Escape'){$('q').value='';render()}};
+/* ---- where am I: a blue dot that moves with the phone, until it is switched off ---- */
+let me=null;
+function meOff(){if(!me)return;clearTimeout(me.t);if(me.w!=null)navigator.geolocation.clearWatch(me.w);me.m?.remove();me=null;$('me').setAttribute('aria-pressed','false')}
+const meGo=()=>map.flyTo({center:me.c,zoom:Math.max(map.getZoom(),16.200),offset:shift(),speed:1.800,essential:false});
+// the pale circle shows how sure the phone is, in real size on the map
+const meSize=()=>{if(me?.m){const r=me.a/(78271.5*Math.cos(me.c[1]*Math.PI/180)/2**map.getZoom());me.ring.style.width=me.ring.style.height=Math.min(900,r*2).toFixed(0)+'px';me.ring.hidden=r<14}};
+function meOn(){if(!navigator.geolocation){toast(T('nome'));return}const M=me={w:null};$('me').setAttribute('aria-pressed','true');toast(T('gps'));
+  const no=e=>{if(me!==M||M.c)return;meOff();toast(T(e?.code===1||/denied/i.test(e?.message||'')?'medenied':'nome'))};M.t=setTimeout(no,30000);
+  const yes=p=>{if(me!==M)return;const c=[p.coords.longitude,p.coords.latitude];if(!Number.isFinite(c[0])||!Number.isFinite(c[1]))return;const first=!M.c;M.c=c;M.a=p.coords.accuracy||0;
+    if(first){clearTimeout(M.t);if(c[0]<41.2||c[0]>45.3||c[1]<36.05||c[1]>37.95){meOff();toast(T('meout'));return}
+      M.ring=h('i',{});M.m=new maplibregl.Marker({element:h('div',{cls:'me',role:'img','aria-label':T('me')},M.ring,h('b',{}))}).setLngLat(c).addTo(map);$('toast').hidden=true;meGo()}else M.m.setLngLat(c);meSize()};
+  try{M.w=navigator.geolocation.watchPosition(yes,no,{enableHighAccuracy:true,maximumAge:5000,timeout:25000})}catch(e){no(e)}}
+// first tap finds you, a tap when you have moved the map away comes back, and a tap when you are in the middle switches it off
+$('me').onclick=()=>{if(!me){meOn();return}if(!me.c){meOff();$('toast').hidden=true;return}const a=map.project(me.c),b=map.project(map.getCenter()),s=shift();Math.hypot(a.x-b.x-s[0],a.y-b.y-s[1])<70&&map.getZoom()>15.5?meOff():meGo()};
+map.on('zoom',meSize);document.addEventListener('visibilitychange',()=>{if(document.hidden)meOff()});
 $('zin').onclick=()=>map.zoomIn();$('zout').onclick=()=>map.zoomOut();$('north').onclick=()=>map.easeTo({bearing:0,pitch:three?55:0});
 map.on('rotate',()=>$('north').firstElementChild.style.rotate=-map.getBearing()+'deg');
 $('d3').onclick=()=>{three=!three;$('d3').setAttribute('aria-pressed',String(three));map.setTerrain(three?{source:'dem3',exaggeration:1.300}:null);
@@ -429,7 +444,7 @@ function startDrive(){
   try{navigator.geolocation.getCurrentPosition(once(p=>{b.disabled=false;begin(r,false,p)}),once(fail),{enableHighAccuracy:true,timeout:14000})}catch{once(fail)()}}
 const CAR='<svg viewBox="0 0 48 88"><defs><linearGradient id="cg" x1="0" x2="1"><stop offset="0" stop-color="#aab3c4"/><stop offset=".22" stop-color="#fff"/><stop offset=".78" stop-color="#e9edf5"/><stop offset="1" stop-color="#8d97ab"/></linearGradient></defs><ellipse cx="24" cy="47" rx="23" ry="41" fill="#0007"/><rect x="5" y="4" width="38" height="78" rx="14" fill="url(#cg)"/><path d="M10 28q14-9 28 0l-3 11q-11-4-22 0z" fill="#1c2436"/><path d="M12 42h24v20H12z" fill="#2d3850"/><path d="M12 64q12 5 24 0l3 9q-15 6-30 0z" fill="#1c2436"/><path d="M7 77q17 7 34 0v3q-17 6-34 0z" fill="#ff3b3b"/><path d="M9 9q4-3 9-3l-1 4q-5 0-8 3zM39 9q-4-3-9-3l1 4q5 0 8 3z" fill="#fff6c9"/><path d="M2 32l5-1v5l-5 1zM46 32l-5-1v5l5 1z" fill="#c5ccda"/></svg>';
 function begin(r,sim,p){
-  graph();markings();const ring=h('div',{cls:'ring'},...['north','east','south','west'].map(k=>h('i',{cls:k},lang==='en'?T(k)[0]:T(k))));
+  meOff();graph();markings();const ring=h('div',{cls:'ring'},...['north','east','south','west'].map(k=>h('i',{cls:k},lang==='en'?T(k)[0]:T(k))));
   drv={r,sim,on:r?along(r):[],at:0,w:0,speed:0,head:null,last:null,off:0,rung:new Set,now:Date.now(),flat:false,over:false,lm:new Map,vm:0,vc:null,z:null,ft:performance.now(),hudAt:0,
     st:{c:null,head:0,size:1,brake:0,lights:[],trees:[],chev:[]},ring:new maplibregl.Marker({element:ring})};
   const d=drv;document.documentElement.classList.add('driving');document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');$('hud').hidden=false;pins.forEach(m=>m.remove());$('simnote').hidden=!sim;$('turn').hidden=!r;$('rail').hidden=!r;$('park').hidden=!r;labelsHud();restyle();
@@ -601,7 +616,7 @@ function guideTo(d){
   if(t.type==='end')return;const far=Math.max(180,d.speed*5),step=m<Math.max(35,d.speed*.9)?3:m<far?2:m<1100&&m>700&&d.speed>70?1:0;
   if(step&&(d.said?.key!==key||d.said.step<step)){d.said={key,step};const name=t.n!=null&&lang==='en'&&/^[ -~]+$/.test(nm(D.names[t.n]))?', '+nm(D.names[t.n]):'';
     if(step===3)tell([turnKey(t)],txt,'near',true);else tell([Voice.dist(m),turnKey(t)],`${T('inm')} ${km(m>950?1000:Math.round(m/50)*50||50)}, ${txt}${name}`,'turn')}}
-const toast=t=>{const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600)};
+const toast=t=>{const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,Math.max(2600,t.length*85))};
 const snd=()=>{const b=$('sound');b.setAttribute('aria-label',T(sound?'soundon':'soundoff'));b.replaceChildren(svg(sound?'M4 9h4l5-4v14l-5-4H4zM17 8a6 6 0 0 1 0 8M19.500 5.500a9.500 9.500 0 0 1 0 13':'M4 9h4l5-4v14l-5-4H4zM17 9.500l5 5M22 9.500l-5 5'))};
 $('sound').onclick=()=>{sound=!sound;store.set('dz-sound',sound?'on':'off');snd();if(!sound)Voice.stop();else Voice.bell('ok')};snd();
 

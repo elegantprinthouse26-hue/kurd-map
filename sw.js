@@ -1,5 +1,5 @@
 // Keeps the map on the phone, so it opens with a weak signal. Account and payment calls are never stored.
-const C = 'dz-8f3582ba8ad0', BIG = /\/(dem|data|lib|font)\//;
+const C = 'dz-1cd86368dd24', BIG = /\/(dem|data|lib|font)\//;
 self.addEventListener('install', e => e.waitUntil(self.skipWaiting()));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x)))).then(() => clients.claim())));
 self.addEventListener('fetch', e => {

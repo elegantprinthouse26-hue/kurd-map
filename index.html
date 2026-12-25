@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Duhok and Zakho map</title>
 <meta name="claude:search" content="Interactive map of Duhok, Zakho and the surrounding districts, with streets, buildings, mountains, rivers and villages. Search in English, Kurdish or Arabic, browse categories, save your own places with a type, phone and note, mark traffic lights, speed bumps and speed cameras, get driving routes with an elevation profile, drive with turn directions, speed and alerts like Waze, report accidents and traffic, correct names, and tilt into 3D terrain. Full-screen relief map with a floating panel.">
-<link rel="stylesheet" href="font/font.css">
-<link rel="stylesheet" href="lib/maplibre-gl.css">
-<link rel="stylesheet" href="map.css">
-<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#b8173a"><link rel="stylesheet" href="phone.css"></head>
+<link rel="stylesheet" href="font/font.css?v=2d779929">
+<link rel="stylesheet" href="lib/maplibre-gl.css?v=ab1e70d5">
+<link rel="stylesheet" href="map.css?v=eb78bae0">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#b8173a"><link rel="stylesheet" href="phone.css?v=3d362d5c"></head>
 <body>
 <div id="map" role="application" aria-label="Map of Duhok and Zakho"></div>
 <main id="ui">
@@ -29,6 +29,7 @@
   <claude-share></claude-share>
   <button id="zin" data-a="zin" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
   <button id="zout" data-a="zout" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+  <button id="me" aria-label="Where am I" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.500"/><circle class="f" cx="12" cy="12" r="2.500"/><path d="M12 2v3.500M12 18.500V22M2 12h3.500M18.500 12H22"/></svg></button>
   <button id="north" data-a="north" aria-label="Face north"><svg viewBox="0 0 24 24"><path class="f" d="M12 3l4 9H8z"/><path d="M8 12l4 9 4-9"/></svg></button>
   <button id="d3" data-a="d3" aria-label="3D view" aria-pressed="false">3D</button>
 </div>
@@ -47,13 +48,13 @@
 </section>
 <p id="toast" role="status" hidden></p>
 <div id="load"><p data-t="loading">Drawing the map</p><progress id="bar" max="100" value="2"></progress></div>
-<script src="lib/maplibre-gl.js"></script>
-<script src="text.js"></script>
-<script src="route.js"></script>
-<script src="scene.js"></script>
-<script src="voice.js"></script>
-<script src="config.js"></script>
-<script src="phone-store.js"></script>
-<script src="app.js"></script>
+<script src="lib/maplibre-gl.js?v=e9981d34"></script>
+<script src="text.js?v=24445895"></script>
+<script src="route.js?v=0705ffad"></script>
+<script src="scene.js?v=28631a3c"></script>
+<script src="voice.js?v=1b82bb5b"></script>
+<script src="config.js?v=e3b0c442"></script>
+<script src="phone-store.js?v=c592eaa0"></script>
+<script src="app.js?v=33fff106"></script>
 </body>
 </html>
