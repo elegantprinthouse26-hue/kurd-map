@@ -84,18 +84,26 @@ async function elevation([lng,lat]){
 /* ---- map ---- */
 const BOX={duhok:[[42.93,36.832],[43.075,36.888]],zakho:[[42.645,37.118],[42.735,37.170]],all:[[42.38,36.42],[44.08,37.36]]};
 const empty=fc([]),D={};
-const SRC={land:empty,water:empty,wlab:empty,mask:empty,dist:empty,border:empty,major:empty,minor:empty,bzakho:empty,bduhok:empty,rlab:empty,settle:empty,poi:empty,route:empty,mine:empty,rd:empty,rep:empty,alt:empty,tarr:empty,lane:empty,zebra:empty,arms:empty};
+// the big layers are cut into tiles by a helper (tiles.js), so the page never holds all their shapes: [first zoom, last zoom]
+const BIG={land:[7,14],water:[7,14],major:[7,14],minor:[10,14],rlab:[11,14],bzakho:[13,15],bduhok:[13,15],lane:[14,15]},SPAN=[41.2,36,45.3,38];
+const helper=fetch('tiles.js').then(r=>{if(!r.ok)throw Error('tiles');return r.text()}).then(t=>{const w=new Worker(URL.createObjectURL(new Blob([t],{type:'text/javascript'})));w.onmessage=({data:m})=>{const q=asked.get(m.id);asked.delete(m.id);if(q)m.e?q[1](Error(m.e)):q[0]({data:m.b})};return w});
+const asked=new Map;let askN=0,nameV=0;const tell2=(m,t)=>helper.then(w=>w.postMessage(m,t||[]));
+maplibregl.addProtocol('vt',(p,ac)=>new Promise((ok,no)=>{const[name,,z,x,y]=p.url.slice(5).split('/'),id=++askN;asked.set(id,[ok,no]);tell2({get:id,name,z:+z,x:+x,y:+y}).catch(no);
+  ac.signal.addEventListener('abort',()=>{if(asked.delete(id)){tell2({drop:id});no(new DOMException('aborted','AbortError'))}})}));
+const vt=k=>[`vt://${k}/${k==='rlab'?nameV:0}/{z}/{x}/{y}`];
+const SRC={wlab:empty,mask:empty,dist:empty,border:empty,settle:empty,poi:empty,route:empty,mine:empty,rd:empty,rep:empty,alt:empty,tarr:empty,zebra:empty,arms:empty};
 const w=(...s)=>['interpolate',['exponential',1.5],['zoom'],...s];
 const by=(a)=>['match',['get','k'],...a.flatMap((c,i)=>i<a.length-1?[i,c]:[]),a[a.length-1]];
 const poiFilter=()=>cat?['==',['get','k'],cat]:['!',['in',['get','k'],['literal',['bld','lot']]]];
 let cat=null,three=false;
 function style(){const D3=three||!!drv;
   const S={dem:{type:'raster-dem',tiles:['dem://{z}/{x}/{y}'],tileSize:512,minzoom:8,maxzoom:10,encoding:'terrarium',bounds:[41.49,36.04,44.64,38.26]},dem3:{type:'raster-dem',tiles:['dem://{z}/{x}/{y}'],tileSize:512,minzoom:8,maxzoom:10,encoding:'terrarium',bounds:[41.49,36.04,44.64,38.26]}};
-  for(const k in SRC)S[k]={type:'geojson',data:SRC[k],...(k[0]==='b'&&k!=='border'?{maxzoom:15,tolerance:.1}:k==='lane'?{maxzoom:15,tolerance:.1}:{maxzoom:14,tolerance:.25})};
+  for(const k in SRC)S[k]={type:'geojson',data:SRC[k],maxzoom:14,tolerance:.25};
+  for(const k in BIG)S[k]={type:'vector',tiles:vt(k),minzoom:BIG[k][0],maxzoom:BIG[k][1],bounds:SPAN};
   const line=(id,source,filter,paint,o={})=>({id,type:'line',source,filter,paint,layout:{'line-cap':'round','line-join':'round'},...o});
   const mj=(e)=>['interpolate',['exponential',1.5],['zoom'],8,['match',['get','k'],0,1.6+e,1,1.500+e,2,1.1+e*.6,3,.7,.4],12,['match',['get','k'],0,4+e*1.500,1,3.8+e*1.500,2,3+e*1.500,3,2.4+e*1.500,1.6+e],16,['match',['get','k'],0,16+e*2,1,15+e*2,2,13+e*2,3,11+e*2,9+e*2],19,['match',['get','k'],0,96+e*3,1,90+e*3,2,78+e*3,3,64+e*3,54+e*3]];
   const lab=(id,source,filter,minzoom,layout,o={})=>({id,type:'symbol',source,filter,minzoom,layout:{'icon-image':['get','i'],'icon-padding':3,'symbol-sort-key':['get','s'],...layout},...o});
-  return{version:8,sources:S,...(three?{terrain:{source:'dem3',exaggeration:1.300}}:{}),
+  const Y={version:8,sources:S,...(three?{terrain:{source:'dem3',exaggeration:1.300}}:{}),
   sky:{'sky-color':C.sky,'horizon-color':C.hor,'fog-color':C.hor,'fog-ground-blend':.7,'horizon-fog-blend':.6,'sky-horizon-blend':.8},
   light:{anchor:'viewport',intensity:.3,color:'#ffffff'},
   layers:[
@@ -151,7 +159,8 @@ function style(){const D3=three||!!drv;
   {id:'arms',type:'symbol',source:'arms',minzoom:16.200,layout:{visibility:drv?'none':'visible','icon-image':'rd|light','icon-size':['interpolate',['linear'],['zoom'],16,.62,18,1],'icon-allow-overlap':true,'icon-ignore-placement':true}},
   lab('mlab','mine',['literal',true],9,{'icon-anchor':'top','icon-offset':[0,16]}),
   {id:'mine',type:'symbol',source:'mine',layout:{'icon-image':['concat','my|',['get','k']],'icon-size':1.200,'icon-allow-overlap':true}},
-  ]}}
+  ]};
+  for(const l of Y.layers)if(BIG[l.source])l['source-layer']=l.source;return Y}
 const wide=()=>innerWidth>=700;
 const pad=()=>wide()?{top:30,bottom:40,[document.dir==='rtl'?'right':'left']:410,[document.dir==='rtl'?'left':'right']:80}:{top:150,bottom:innerHeight*.42+30,left:20,right:20};
 // flyTo keeps any padding it is given, which would then add to the next fitBounds; an offset does not
@@ -159,7 +168,7 @@ const shift=()=>{const p=pad();return[(p.left-p.right)/2,(p.top-p.bottom)/2]};
 const start=BOX[location.hash.slice(1)]?location.hash.slice(1):'all';
 document.dir=lang==='en'?'ltr':'rtl';
 const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const map=new maplibregl.Map({container:'map',style:style(),bounds:BOX[start],fitBoundsOptions:{padding:pad()},minZoom:7.500,maxZoom:18.500,maxPitch:72,maxBounds:[[41.2,36.05],[45.3,37.95]],canvasContextAttributes:{antialias:devicePixelRatio<3},attributionControl:false,fadeDuration:150});
+const map=new maplibregl.Map({container:'map',style:style(),bounds:BOX[start],fitBoundsOptions:{padding:pad()},minZoom:7.500,maxZoom:18.500,maxPitch:72,maxTileCacheZoomLevels:1,maxTileCacheSize:6,pixelRatio:Math.min(devicePixelRatio,2),maxBounds:[[41.2,36.05],[45.3,37.95]],canvasContextAttributes:{antialias:devicePixelRatio<2},attributionControl:false,fadeDuration:150});
 self.dzMap=map;
 map.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, <a href="https://overturemaps.org">Overture Maps Foundation</a>. Terrain: Mapzen, SRTM and others on AWS Open Data. Car: <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept">CarConcept</a> by Eric Chadwick and DGG, CC BY 4.0, simplified'}),'bottom-right');
 map.once('idle',()=>{if(innerWidth<1000)document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show')});
@@ -183,33 +192,27 @@ function labels(){
     if(r.t==='l')return r.k?[]:r.xy.map(c=>feat('LineString',c,p));
     if(r.a<-6)return[];const c=r.xy[0][0];let x0=99,x1=0,y0=99,y1=0;for(const q of c){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1])}
     return x1-x0>.3&&(y1-y0)<.4&&!/dam|sed|بح|gol|lake/i.test(r.n.join())?[]:[feat('Point',inside(c,x0,x1,y0,y1),p)]})));
-  const rows=[...(D.major||[]),...(D.minor||[])].filter(r=>r.n!=null&&r.k<9);
-  put('rlab',fc(join(rows).map(r=>feat('LineString',r.c,{i:`road|${nm(D.names[r.n])}`,s:r.k,x:r.n}))));
+  nameV++;tell2({names:D.names.map(n=>nm(n))}).catch(()=>{});map.getSource('rlab')?.setTiles(vt('rlab'));
 }
 // widest horizontal slice through a lake, so its name sits on water
 function inside(c,x0,x1,y0,y1){let best=0,at=[(x0+x1)/2,(y0+y1)/2];for(let i=1;i<12;i++){const y=y0+(y1-y0)*i/12,X=[];for(let j=1;j<c.length;j++){const a=c[j-1],b=c[j];if(a[1]>y!==b[1]>y)X.push(a[0]+(y-a[1])/(b[1]-a[1])*(b[0]-a[0]))}X.sort((a,b)=>a-b);for(let j=0;j+1<X.length;j+=2)if(X[j+1]-X[j]>best){best=X[j+1]-X[j];at=[(X[j]+X[j+1])/2,y]}}return at}
-// chain same-named pieces so long roads carry readable names
-let joined;function join(rows){if(joined&&joined.n===rows.length)return joined.v;const g=new Map;for(const r of rows){const k=r.n+'|'+r.k;g.has(k)?g.get(k).push(r):g.set(k,[r])}
-  const v=[];for(const l of g.values()){const m=new Map,key=p=>p[0].toFixed(5)+p[1].toFixed(5),left=new Set(l);for(const r of l){const k=key(r.c[0]);m.has(k)?m.get(k).push(r):m.set(k,[r])}
-    const heads=new Set(l.map(r=>key(r.c[r.c.length-1])));for(const r of [...l.filter(r=>!heads.has(key(r.c[0]))),...l]){if(!left.has(r))continue;left.delete(r);let c=[...r.c],n;while((n=(m.get(key(c[c.length-1]))||[]).find(x=>left.has(x)))){left.delete(n);for(let i=1;i<n.c.length;i++)c.push(n.c[i])}v.push({n:r.n,k:r.k,c})}}
-  joined={n:rows.length,v};return v}
-const roads=a=>a.map(r=>({k:r.k,n:r.n,o:r.o,v:r.v,x:r.x,c:dec(r.g)}));
-const lineFc=a=>fc(a.map(r=>feat('LineString',r.c,r.o?{k:r.k,o:1}:{k:r.k})));
-const bld=a=>fc(a.map((x,i)=>{const s=typeof x==='string'?x:x[0],p={e:6+(i*7%5)*.8};if(typeof x!=='string')p.h=x[1];return feat('Polygon',[ring(s,5e5)],p)}));
+// roads stay packed until directions are needed
+const unpack=()=>{const a=[...D.major,...D.minor].map(r=>({k:r.k,n:r.n,o:r.o,v:r.v,x:r.x,c:dec(r.g)}));D.major=D.minor=[];return a};
+const hand=(set,how,rows)=>tell2({set,how,rows});
 const tick=()=>new Promise(r=>setTimeout(r));
 async function boot(){
   try{await Promise.race([Promise.all([document.fonts.load('600 14px Vazirmatn','Dدێ'),document.fonts.load('500 14px Vazirmatn','Dدێ'),document.fonts.load('700 14px Vazirmatn','Dدێ')]),new Promise(r=>setTimeout(r,3500))])}catch{}
   const[reg,dist,bor,water,major,settlements,places,names,signals]=await Promise.all(first.map(load));
-  water.forEach(r=>r.xy=r.t==='p'?r.g.map(p=>p.map(s=>ring(s))):r.g.map(s=>dec(s)));
-  base={settlements,places,names};settlements.forEach(s=>s.ref='s'+refOf(s.c));places.forEach(p=>p.ref='p'+p.k+refOf(p.c));Object.assign(D,{signals,water,major:roads(major)});merge();
+  // only waters with a name are needed here, to place it
+  for(const r of water)if(r.n)r.xy=r.t==='p'?r.g.slice(0,1).map(p=>p.map(s=>ring(s))):r.k?[]:r.g.map(s=>dec(s));
+  base={settlements,places,names};settlements.forEach(s=>s.ref='s'+refOf(s.c));places.forEach(p=>p.ref='p'+p.k+refOf(p.c));Object.assign(D,{signals,water,major});merge();hand('water','water',water.map(({t,k,g})=>({t,k,g})));hand('major','roads',major);
   put('mask',fc([feat('Polygon',[[[38,33],[49,33],[49,40],[38,40],[38,33]],ring(reg[0].g)])]));
   put('dist',fc(dist.map(d=>feat('MultiPolygon',d.g.map(p=>p.map(s=>ring(s))),{n:1}))));
   put('border',fc(bor.map(b=>feat('LineString',dec(b.g)))));
-  put('water',fc(water.map(r=>r.t==='p'?feat('MultiPolygon',r.xy,{t:'p'}):feat('MultiLineString',r.xy,{t:'l',k:r.k}))));
-  put('major',lineFc(D.major));labels();index();setRd();render();
+  D.water=water.filter(r=>r.n).map(({g,...r})=>r);labels();index();setRd();render();
   $('load').querySelector('p').dataset.t='streets';words();
   const rest=['land','roads-minor','buildings-zakho','buildings-duhok'];got=0;goal=rest.reduce((a,k)=>a+SIZE[k]*1024,0);
-  const use={land:a=>put('land',fc(a.map(r=>feat('MultiPolygon',r.g.map(p=>p.map(s=>ring(s))),{k:r.k})))),'roads-minor':a=>{D.minor=roads(a);put('minor',lineFc(D.minor));labels();setArms()},'buildings-zakho':a=>put('bzakho',bld(a)),'buildings-duhok':a=>put('bduhok',bld(a))};
+  const use={land:a=>hand('land','land',a),'roads-minor':a=>{for(const r of a)r.m=1;D.minor=a;hand('minor','roads',a);setArms()},'buildings-zakho':a=>hand('bzakho','build',a),'buildings-duhok':a=>hand('bduhok','build',a)};
   await Promise.all(rest.map(async n=>{const a=await load(n);await tick();use[n](a);if(n==='roads-minor'&&rt.a&&rt.b)go()}));
   $('load').hidden=true;self.dzReady=true;
   // the 3D models come in quietly now, so a drive starts at once and also works with no signal
@@ -291,7 +294,7 @@ self.claude?.hot?.ready?.(d=>{if(d?.edit?.c)form(d.edit,true)});
 async function go(){
   view='route';rt.r=undefined;rt.ways=null;render();mark();
   if(!D.minor)return;await tick();await tick();
-  if(!Router.ready())Router.build([...D.major,...D.minor]);
+  if(!Router.ready())Router.build(unpack());
   const A=rt.a,B=rt.b,r=Router.find(A.c,B.c);if(rt.a!==A||rt.b!==B)return;rt.r=r;
   if(r){r.lights=along(r).filter(x=>x.k==='light').length;rt.ways=[r];}
   showWay();render();if(!r)return;
@@ -379,10 +382,10 @@ const refOf=c=>c[0].toFixed(5)+','+c[1].toFixed(5);
 function setRd(){if(!D.signals)return;details=[...D.signals.map(s=>({t:'r',k:'light',c:s.c})).filter(x=>!hidden.has(refOf(x.c))),...added];put('rd',fc(details.map((x,i)=>feat('Point',x.c,{k:x.k,x:i,a:x.k==='light'&&armsOf(x).length?1:0}))));
   if(map.getZoom()>16)setArms();
   if(sel?.t==='r'&&!details.some(x=>refOf(x.c)===refOf(sel.c)&&x.k===sel.k)){sel=null;if(view==='place')view='home';mark();render()}}
-const graph=()=>{if(!Router.ready()&&D.minor)Router.build([...D.major,...D.minor]);return Router.ready()};
+const graph=()=>{if(!Router.ready()&&D.minor)Router.build(unpack());return Router.ready()};
 // the painted lines come in the first time someone is close enough to see them
 function markings(){if(D.lanes)return;D.lanes=1;
-  load('lanes').then(a=>put('lane',fc(a.flatMap(r=>r.g.map(g=>{const c=dec(g,5e5),d=Router.dist(c[0],c[c.length-1]);return feat('LineString',c,{k:r.k,o:r.o,d:Math.round(d)})})))),e=>{console.warn(e);D.lanes=0});
+  load('lanes').then(a=>hand('lane','lane',a)).catch(e=>{console.warn(e);D.lanes=0});
   load('crossings').then(a=>put('zebra',fc(a.map(z=>feat('Point',z.c,{b:z.b,k:z.k})))),()=>{})}
 map.on('zoomend',()=>{if(map.getZoom()>14.6)markings()});
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -430,7 +433,7 @@ function begin(r,sim,p){
   drv={r,sim,on:r?along(r):[],at:0,w:0,speed:0,head:null,last:null,off:0,rung:new Set,now:Date.now(),flat:false,over:false,lm:new Map,vm:0,vc:null,z:null,ft:performance.now(),hudAt:0,
     st:{c:null,head:0,size:1,brake:0,lights:[],trees:[],chev:[]},ring:new maplibregl.Marker({element:ring})};
   const d=drv;document.documentElement.classList.add('driving');document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');$('hud').hidden=false;pins.forEach(m=>m.remove());$('simnote').hidden=!sim;$('turn').hidden=!r;$('rail').hidden=!r;$('park').hidden=!r;labelsHud();restyle();
-  if(devicePixelRatio>2)map.setPixelRatio(2);
+
   map.moveLayer('rlab','route-glow');
   try{self.DZScreen?.awake(true)}catch{}
   try{navigator.wakeLock?.request('screen').then(l=>{if(drv)drv.lock=l;else l.release()}).catch(()=>{})}catch{}
@@ -575,7 +578,7 @@ function liveArms(){const keep=new Set;if(!drv)for(const a of armView){const s=s
 map.on('moveend',setArms);map.on('move',()=>{if(lamp2.size)liveArms()});setInterval(()=>{if(lamp2.size||armView.length)liveArms()},500);
 
 function arrive(){const d=drv;if(!d||d.done)return;d.done=true;$('tdist').textContent='';$('ttext').textContent=T('arrived');$('alert').hidden=true;$('v').textContent='0';$('eta').textContent=T('arrived');$('arr').textContent='';tell(['arrive'],T('arrived'),'arrive',true);if(d.watch!=null)navigator.geolocation.clearWatch(d.watch)}
-function endDrive(){const d=drv;if(!d)return;drv=null;$('addm').hidden=true;Voice.rest();try{self.DZScreen?.awake(false)}catch{}if(d.watch!=null)navigator.geolocation.clearWatch(d.watch);d.lock?.release?.().catch?.(()=>{});d.car?.remove();d.ring.remove();d.lm.forEach(m=>m.e.remove());if(d.scene&&map.getLayer('scene3d'))map.removeLayer('scene3d');put('tarr',empty);map.moveLayer('rlab','wlab-l');map.setPadding({top:0,bottom:0,left:0,right:0});if(devicePixelRatio>2||d.lite)map.setPixelRatio(devicePixelRatio);map.setLayoutProperty('route-glow','visibility','visible');document.documentElement.classList.remove('driving');$('hud').hidden=true;$('hud').classList.remove('over');restyle();showWay();mark();render();setArms();
+function endDrive(){const d=drv;if(!d)return;drv=null;$('addm').hidden=true;Voice.rest();try{self.DZScreen?.awake(false)}catch{}if(d.watch!=null)navigator.geolocation.clearWatch(d.watch);d.lock?.release?.().catch?.(()=>{});d.car?.remove();d.ring.remove();d.lm.forEach(m=>m.e.remove());if(d.scene&&map.getLayer('scene3d'))map.removeLayer('scene3d');put('tarr',empty);map.moveLayer('rlab','wlab-l');map.setPadding({top:0,bottom:0,left:0,right:0});if(d.lite)map.setPixelRatio(Math.min(devicePixelRatio,2));map.setLayoutProperty('route-glow','visibility','visible');document.documentElement.classList.remove('driving');$('hud').hidden=true;$('hud').classList.remove('over');restyle();showWay();mark();render();setArms();
   if(rt.r){const b=new maplibregl.LngLatBounds;rt.r.line.forEach(p=>b.extend(p));map.fitBounds(b,{padding:pad(),maxZoom:15.500,pitch:three?55:0,bearing:0,animate:!still})}else map.easeTo({pitch:three?55:0,bearing:0,zoom:15,offset:[0,0]})}
 function labelsHud(){const d=drv;if(!d)return;$('flat').textContent=T(d.flat?'view3':'view2');d.car?.getElement().classList.toggle('flat',d.flat||d.over);$('whole').textContent=T(d.over?'recentre':'whole');$('whole').setAttribute('aria-pressed',String(d.over));$('end').setAttribute('aria-label',T('stop'));$('plus').setAttribute('aria-label',T('mark'))}
 $('flat').onclick=()=>{drv.flat=!drv.flat;drv.over=false;drv.z=map.getZoom();drv.p=map.getPitch();labelsHud()};
