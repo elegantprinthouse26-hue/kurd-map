@@ -265,7 +265,7 @@ function setMine(a){mine=a.sort((x,y)=>x.n[0].localeCompare(y.n[0]));put('mine',
 dbReady.then(db=>{
   if(!db){mState='off';if(view==='home')render();return}
   const slow=setTimeout(()=>{if(mState==='wait'){mState='off';if(view==='home')render()}},10000);
-  db.collection('roads').onSnapshot(s=>{added=[];hidden=new Set;timings=[];s.docs.forEach(d=>{const v=d.data();if(v?.kind==='timing'){if(typeof v.ref==='string'&&v.cycle>=20&&v.cycle<=400&&v.green>=3&&v.green<v.cycle&&Number.isFinite(v.at)&&Number.isFinite(v.dir))timings.push({...v,id:d.id})}else if(v?.kind==='junction'){if(typeof v.ref==='string'&&v.cycle>=20&&v.cycle<=600&&Number.isFinite(v.at)&&Array.isArray(v.arms)&&v.arms.length>1&&v.arms.every(a=>Number.isFinite(a?.dir)&&a.s>=0&&a.g>=3))timings.push({...v,id:d.id})}else if(v?.kind==='hide'&&typeof v.ref==='string')hidden.add(v.ref);else if(Object.hasOwn(RD,v?.kind)&&Number.isFinite(v.lng)&&Number.isFinite(v.lat))added.push({t:'r',id:d.id,k:v.kind,c:[v.lng,v.lat],v:Number.isFinite(v.limit)?v.limit:undefined})});setRd();if(view==='home'||view==='survey'&&!paste.busy&&document.activeElement?.id!=='rdpaste')render()},e=>console.warn(e));
+  db.collection('roads').onSnapshot(s=>{added=[];hidden=new Set;timings=[];s.docs.forEach(d=>{const v=d.data();if(v?.kind==='timing'){if(typeof v.ref==='string'&&v.cycle>=20&&v.cycle<=400&&v.green>=3&&v.green<v.cycle&&Number.isFinite(v.at)&&Number.isFinite(v.dir))timings.push({...v,id:d.id})}else if(v?.kind==='junction'){if(typeof v.ref==='string'&&v.cycle>=20&&v.cycle<=600&&Number.isFinite(v.at)&&Array.isArray(v.arms)&&v.arms.length>1&&v.arms.every(a=>Number.isFinite(a?.dir)&&(a.s===null||a.s>=0)&&a.g>=3)&&(v.y==null||v.y>=0&&v.y<=10))timings.push({...v,id:d.id})}else if(v?.kind==='hide'&&typeof v.ref==='string')hidden.add(v.ref);else if(Object.hasOwn(RD,v?.kind)&&Number.isFinite(v.lng)&&Number.isFinite(v.lat))added.push({t:'r',id:d.id,k:v.kind,c:[v.lng,v.lat],v:Number.isFinite(v.limit)?v.limit:undefined})});setRd();if(view==='home'||view==='survey'&&!paste.busy&&document.activeElement?.id!=='rdpaste')render()},e=>console.warn(e));
   db.collection('atlas').onSnapshot(s=>{atlas=s.docs.map(d=>({id:d.id,...d.data()}));if(base){merge();labels();index();if(view==='home')render()}},e=>console.warn(e));
   db.collection('places').onSnapshot(s=>{clearTimeout(slow);mState='ok';setMine(s.docs.map(d=>fromDoc(d.id,d.data())).filter(Boolean))},()=>{clearTimeout(slow);mState='off';if(view==='home')render()})});
 function form(e,fly){edit={id:null,name:'',kind:'star',phone:'',note:'',...e};view='form';sel=null;$('q').value='';mark();render(true);$('body').classList.remove('shut');
@@ -436,7 +436,7 @@ const turn=(a,b)=>Math.abs((a-b+540)%360-180);
 const pointAt=(r,m)=>{let lo=1,hi=r.at.length-1;while(lo<hi){const c=lo+hi>>1;r.at[c]<m?lo=c+1:hi=c}const s=r.at[lo]-r.at[lo-1],f=s?Math.max(0,Math.min(1,(m-r.at[lo-1])/s)):0,a=r.line[lo-1],b=r.line[lo]||a;return[[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f],lo]};
 const segAt=(r,i)=>{let s=r.segs[0];for(const q of r.segs){if(q.i<i)s=q;else break}return s};
 // the light nearest to me, or to the middle of the map, with the timing tool open
-function openTimers(){const m=map.getCenter(),c=me?.c||[m.lng,m.lat];const x=details.filter(x=>x.k==='light').map(x=>[Router.dist(c,x.c),x]).sort((a,b)=>a[0]-b[0])[0]?.[1];if(x){open(x);const t=document.querySelector('.timer');if(t)t.open=true}}
+function openTimers(){const m=map.getCenter(),c=me?.c||[m.lng,m.lat];const x=details.filter(x=>x.k==='light').map(x=>[Router.dist(c,x.c),x]).sort((a,b)=>a[0]-b[0])[0]?.[1];if(x){open(x);const t=document.querySelector('.timer');if(t){t.open=true;t.scrollIntoView({block:'start'})}}}
 function startDrive(){
   if(drv)return;if(self.dzHost&&!dzHost.active()){dzHost.show();return}const r=view==='route'&&rt.r?rt.r:null,b=this,msg=$('gpsmsg');
   Voice.wake();if(lang==='ku')Voice.load();
@@ -525,11 +525,11 @@ const ARMS=new Map;
 function armsOf(x){const k=refOf(x.c);let a=ARMS.get(k);if(!a&&Router.ready()){a=Router.arms(x.c);ARMS.set(k,a)}return a||[]}
 const armNear=(A,h)=>{let b=-1,t=52;A.forEach((a,i)=>{const q=turn(a.dir??a.h,h);if(q<t){t=q;b=i}});return b};
 // what one road's light shows now. A junction's roads share one clock, so when one is green the others are red
-function armState(J,i,now){const a=J.arms[i],s=((((now-J.at)/1000-a.s)%J.cycle)+J.cycle)%J.cycle;if(s<a.g)return{go:true,left:a.g-s,all:a.g};const red=J.cycle-a.g;return s<a.g+YELLOW?{go:false,wait:true,left:a.g+YELLOW-s,all:YELLOW,till:J.cycle-s}:{go:false,left:J.cycle-s,all:red,till:J.cycle-s}}
+function armState(J,i,now){const a=J.arms[i];if(a.s==null)return null;const y=J.y??YELLOW,s=((((now-J.at)/1000-a.s)%J.cycle)+J.cycle)%J.cycle;if(s<a.g)return{go:true,left:a.g-s,all:a.g};const red=J.cycle-a.g-y;return s<a.g+y?{go:false,wait:true,left:a.g+y-s,all:y,till:J.cycle-s}:{go:false,left:J.cycle-s,all:red,till:J.cycle-s}}
 // examples for the preview only: the roads take turns, one after another
 function sample(x){const A=armsOf(x);let h0=0;for(const c of refOf(x.c))h0=h0*31+c.charCodeAt(0)>>>0;const n=Math.max(2,A.length),g=n>3?17:n>2?21:28,step=g+YELLOW+1;return{at:h0%9e4,cycle:step*n,arms:(A.length>1?A.map(a=>a.h):[0,180]).map((h,i)=>({dir:h,s:i*step,g}))}}
 // is there a timing for this junction that still counts?
-const timed=x=>timings.some(t=>t.ref===refOf(x.c)&&Date.now()-t.at<=FRESH&&Date.now()>=t.at-2000);
+const timed=x=>timings.some(t=>t.ref===refOf(x.c)&&(!t.arms||t.arms.some(a=>a.s!=null))&&Date.now()-t.at<=FRESH&&Date.now()>=t.at-2000);
 // the junction whose example timers are switched on, on the ordinary map only
 let demo=null;
 function stateAt(x,h,now){const d=drv;if(d?.sim||!d&&demo&&demo===refOf(x.c)&&!timed(x)){const J=x.J||=sample(x),i=armNear(J.arms,h);return armState(J,i<0?0:i,now)}
@@ -578,8 +578,8 @@ function readRounds(ev,n){const g=Array.from({length:n},()=>[]);for(const e of e
   return{cycle:+cycle.toFixed(1),at:Math.round((base+starts[0]+rounds*cycle)*1000),arms}}
 self.dzRounds=readRounds;
 function timerBox(x,facing){graph();const A=armsOf(x);let ev=[],rounds=0;const box=h('details',{cls:'timer'}),msg=h('p',{cls:'msg ok',role:'status'}),B=facing==null?map.getBearing():facing;
-  const id='j'+hashId(refOf(x.c)).slice(1),keep=async d=>{try{const db=await dbReady;if(!db)throw Error('no db');await db.doc('roads/'+id).set(d);timings=timings.filter(q=>q.id!==id);timings.push({...d,id});msg.textContent=T('timed');draw1();liveArms();return true}catch(e){console.warn(e);msg.textContent=T('nosave')}};
-  const saved=()=>timings.find(q=>q.id===id),again=()=>!!saved()&&!ev.length&&Date.now()-saved().at>6e4;
+  const id='j'+hashId(refOf(x.c)).slice(1),keep=async d=>{try{const db=await dbReady;if(!db)throw Error('no db');await db.doc('roads/'+id).set(d);timings=timings.filter(q=>q.id!==id);timings.push({...d,id});msg.textContent=T('timed');draw1();liveArms();if(timed(x))document.querySelector('#body .untimed')?.remove();return true}catch(e){console.warn(e);msg.textContent=T('nosave')}};
+  const saved=()=>timings.find(q=>q.id===id),again=()=>!!saved()&&saved().arms.every(a=>a.s!=null)&&!ev.length&&Date.now()-saved().at>6e4;
   const tap=i=>{const J=saved();if(again()&&J.arms.length===A.length&&!box.redo){const a=J.arms[armNear(J.arms,A[i].h)];if(a){const{id:_,...d}=J;keep({...d,at:Math.round(Date.now()-a.s*1000)});return}}
     ev.push({i,t:Date.now()});const c=A.map((_,q)=>ev.filter(e=>e.i===q).length),seen=c.filter(v=>v);rounds=Math.max(...c)-1;msg.textContent=`${Math.max(0,rounds)} / 2 ${T('rounds')}`;
     if(rounds>=2&&seen.length>1&&seen.every(v=>v>1)){const t=readRounds(ev,A.length);ev=[];if(!t||t.uneven)msg.textContent=T('uneven');else keep({kind:'junction',ref:refOf(x.c),cycle:t.cycle,at:t.at,arms:t.arms.map(a=>({dir:Math.round(A[a.i].h),s:a.s,g:a.g}))})}draw1()};
@@ -587,7 +587,34 @@ function timerBox(x,facing){graph();const A=armsOf(x);let ev=[],rounds=0;const b
   const draw1=()=>{const J=saved(),G=again()&&!box.redo;hint.textContent=T(G?'againhint':'timehint');
     grid.replaceChildren(...A.map((a,i)=>{const n=ev.filter(e=>e.i===i).length,b=h('button',{type:'button',on:()=>tap(i)},svg('M12 20V5M5.500 11.500L12 5l6.500 6.500'),h('b',{},T('turnedg')),h('small',{dir:'auto'},a.n!=null?nm(D.names[a.n]):T(['north','east','south','west'][Math.round(a.h/90)%4])),h('i',{},'●'.repeat(n)||' '));b.firstChild.style.transform=`rotate(${a.h-B}deg)`;return b}));
     acts.replaceChildren(...(ev.length?[h('button',{type:'button',on:()=>{ev=[];msg.textContent='';draw1()}},T('restart'))]:[]),...(J&&G?[h('button',{type:'button',on:()=>{box.redo=true;draw1()}},T('restart'))]:[]))};
-  if(A.length<2)box.append(h('summary',{},T('time')),h('p',{cls:'soft'},T('noarms')));else{draw1();box.append(h('summary',{},T('time')),hint,grid,msg,acts)}if(facing!=null)box.open=true;return box}
+  if(A.length<2)box.append(h('summary',{},T('time')),h('p',{cls:'soft'},T('noarms')));else{draw1();
+    const measure=h('div',{hidden:''},hint,grid,msg,acts),type=typeBox(x,A,B,saved,keep),tabs=h('div',{cls:'tabs',role:'group'},...[['typesec',type],['measure',measure]].map(([k,e])=>h('button',{type:'button','aria-pressed':String(e===type),on:v=>{for(const b of tabs.children)b.setAttribute('aria-pressed',String(b===v.currentTarget));type.hidden=e!==type;measure.hidden=e!==measure}},T(k))));
+    box.append(h('summary',{},T('time')),tabs,type,measure)}if(facing!=null)box.open=true;return box}
+
+/* Typing the seconds. Green, yellow and red give the length of a round; one tap, when a road changes, says where in the round it is now. */
+const digits=v=>{const t=String(v).replace(/[\u0660-\u0669]/g,c=>c.charCodeAt(0)-0x660).replace(/[\u06f0-\u06f9]/g,c=>c.charCodeAt(0)-0x6f0).replace(/[\u066b,]/,'.').trim();return/^\d+(\.\d+)?$/.test(t)?+t:NaN};
+// seconds two roads would be green together
+function together(a,b,cycle){let n=0;for(let t=.5;t<cycle;t++)if(((t-a.s)%cycle+cycle)%cycle<a.g&&((t-b.s)%cycle+cycle)%cycle<b.g)n++;return n}
+function typeBox(x,A,B,saved,keep){const J=saved(),own=J?A.map(a=>J.arms[armNear(J.arms,a.h)]):[],y0=J?.y??YELLOW,num1=v=>v==null?'':String(+v.toFixed(1));
+  const V={y:J?num1(y0):'3',g:A.map((_,i)=>num1(own[i]?.g)),r:A.map((_,i)=>own[i]?num1(J.cycle-y0-own[i].g):'')};let each=J?new Set(V.g).size>1:false,last=null;
+  const msg=h('p',{cls:'msg ok',role:'status'}),rows=h('div',{cls:'secs'}),head=h('div',{cls:'secs'}),box=h('div',{},head,msg,h('p',{cls:'soft'},T('typehint')),rows),say2=t=>{msg.textContent=t;toast(t)};
+  const field=(k,get,set)=>{const i=h('input',{inputmode:'numeric',autocomplete:'off',maxlength:5,dir:'ltr','aria-label':T(k)});i.value=get();i.oninput=()=>{set(i.value);msg.textContent=''};i.onfocus=()=>i.select();return h('label',{cls:'sec '+k},h('span',{},T(k)),i)};
+  // the numbers as typed, or a message that says what is wrong with them
+  const read=()=>{const y=digits(V.y),g=A.map((_,i)=>digits(V.g[each?i:0])),r=A.map((_,i)=>digits(V.r[each?i:0]));if(![...g,...r].every(v=>v>=3&&v<=300)||!(y>=0&&y<=10))return{bad:T('badnum')};const c=g.map((v,i)=>v+y+r[i]);if(Math.max(...c)-Math.min(...c)>.05)return{bad:`${T('badsum')} ${c.map(num1).join(' · ')}`};if(c[0]<20)return{bad:T('badnum')};return{y,g,cycle:+c[0].toFixed(1)}};
+  const old=n=>{const J=saved();return J&&Math.abs(J.cycle-n.cycle)<.05&&(J.y??YELLOW)===n.y&&A.every((a,i)=>{const q=J.arms[armNear(J.arms,a.h)];return q&&Math.abs(q.g-n.g[i])<.05})?J:null};
+  const put1=(n,at,s)=>keep({kind:'junction',ref:refOf(x.c),cycle:n.cycle,y:n.y,at:Math.round(at),arms:A.map((a,i)=>({dir:Math.round(a.h)%360,s:s[i]==null?null:+s[i].toFixed(1)%n.cycle,g:n.g[i]}))});
+  const save=async()=>{const n=read();if(n.bad){say2(n.bad);return}const J=old(n);if(await put1(n,J?J.at:Date.now(),A.map((a,i)=>J?J.arms[armNear(J.arms,a.h)].s:null)))say2(T('secsaved'));else say2(T('nosave'))};
+  const now=async(i,go)=>{const n=read();if(n.bad){say2(n.bad);return}const t=Date.now(),J=old(n),live=J&&t-J.at<=FRESH,S=A.map(a=>J?J.arms[armNear(J.arms,a.h)].s:null),into=go?0:n.g[i]+n.y;let at=J?J.at:t;const mod=v=>((v%n.cycle)+n.cycle)%n.cycle;
+    if(S[i]!=null&&!(last?.i===i&&t-last.t<6e4))at=t-(S[i]+into)*1000;                       // a road that was running: all roads move with it
+    else{if(!live||S.every((s,q)=>s==null||q===i)){S.fill(null);at=t-into*1000;S[i]=0}else S[i]=mod((t-at)/1000-into)
+      const hit=A.some((a,q)=>q!==i&&S[q]!=null&&Math.abs(90-turn(a.h,A[i].h))<45&&together({s:S[i],g:n.g[i]},{s:S[q],g:n.g[q]},n.cycle)>3);if(hit){say2(T('clash'));return}}
+    last={i,t};say2(T(await put1(n,at,S)?'timed':'nosave'))};
+  const name=a=>a.n!=null?nm(D.names[a.n]):T(['north','east','south','west'][Math.round(a.h/90)%4]);let L=[];
+  const draw=()=>{const f=(k,i)=>field(k==='g'?'green':'red',()=>V[k][i],v=>{V[k][i]=v});
+    head.replaceChildren(h('div',{cls:'three'},...(each?[]:[f('g',0),f('r',0)]),field('yellow',()=>V.y,v=>{V.y=v})),h('label',{cls:'eachr'},(()=>{const c=h('input',{type:'checkbox'});c.checked=each;c.onchange=()=>{each=c.checked;if(each)for(const k of['g','r'])V[k]=V[k].map((v,i)=>v||V[k][0]);draw()};return c})(),h('span',{},T('eachroad'))),h('button',{type:'button',cls:'go',on:save},T('savesec')));
+    L=[];rows.replaceChildren(...A.map((a,i)=>{const w=svg('M12 20V5M5.500 11.500L12 5l6.500 6.500'),l=h('b',{cls:'live',dir:'ltr'});w.style.transform=`rotate(${a.h-B}deg)`;L.push(l);return h('div',{cls:'road'},h('div',{cls:'rname'},w,h('span',{dir:'auto'},name(a)),l),each&&h('div',{cls:'three'},f('g',i),f('r',i)),h('div',{cls:'two'},h('button',{type:'button',cls:'gnow',on:()=>now(i,true)},T('gnow')),h('button',{type:'button',cls:'rnow',on:()=>now(i,false)},T('rnow'))))}))};
+  draw();const tick1=()=>{A.forEach((a,i)=>{const J=saved(),q=J&&Date.now()-J.at<=FRESH?armState(J,armNear(J.arms,a.h),Date.now()):null;L[i].textContent=q?String(Math.ceil(q.left)):'';L[i].dataset.k=q?q.go?'g':q.wait?'y':'r':''})};tick1();
+  const iv=setInterval(()=>{if(box.isConnected||!box.seen){if(box.isConnected)box.seen=true;tick1()}else clearInterval(iv)},400);return box}
 
 /* the same signals on the ordinary map: one for every road, and running clocks where the junction has been timed */
 const lamp2=new Map;let armView=[];
