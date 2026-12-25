@@ -1,0 +1,1 @@
+:root{color-scheme:light dark}body{max-width:680px;margin:0 auto;padding:20px;font:17px/1.6 "Segoe UI",Tahoma,sans-serif}nav{display:flex;gap:18px;flex-wrap:wrap}nav a{padding:10px 0}h1{font-size:32px;line-height:1.2;margin:32px 0 12px}h2{font-size:19px;margin:24px 0 4px}p{margin:0}article+article{border-top:1px solid #8886;margin-top:40px}

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Duhok and Zakho map</title>
+<meta name="claude:search" content="Interactive map of Duhok, Zakho and the surrounding districts, with streets, buildings, mountains, rivers and villages. Search in English, Kurdish or Arabic, browse categories, save your own places with a type, phone and note, mark traffic lights, speed bumps and speed cameras, get driving routes with an elevation profile, drive with turn directions, speed and alerts like Waze, report accidents and traffic, correct names, and tilt into 3D terrain. Full-screen relief map with a floating panel.">
+<link rel="stylesheet" href="font/font.css">
+<link rel="stylesheet" href="lib/maplibre-gl.css">
+<link rel="stylesheet" href="map.css">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#b8173a"><link rel="stylesheet" href="phone.css"></head>
+<body>
+<div id="map" role="application" aria-label="Map of Duhok and Zakho"></div>
+<main id="ui">
+  <header id="top">
+    <div class="row">
+      <h1 data-t="title">Duhok and Zakho</h1>
+      <div id="lang" role="group" aria-label="Language">
+        <button data-l="en" lang="en">English</button><button data-l="ku" lang="ku">بادینی</button><button data-l="ar" lang="ar">العربية</button>
+      </div>
+    </div>
+    <div id="find">
+      <input id="q" type="search" autocomplete="off" enterkeyhint="search" data-p="search" placeholder="Search a town, village or place">
+    </div>
+  </header>
+  <section id="body" aria-live="polite"></section>
+</main>
+<div id="tools">
+  <claude-share></claude-share>
+  <button id="zin" data-a="zin" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button id="zout" data-a="zout" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+  <button id="north" data-a="north" aria-label="Face north"><svg viewBox="0 0 24 24"><path class="f" d="M12 3l4 9H8z"/><path d="M8 12l4 9 4-9"/></svg></button>
+  <button id="d3" data-a="d3" aria-label="3D view" aria-pressed="false">3D</button>
+</div>
+<div id="pills" aria-hidden="true"></div>
+<section id="hud" hidden>
+  <header id="turn" hidden><span id="ticon"></span><div id="twords"><strong id="tdist"></strong><b id="ttext"></b><span id="tname" dir="auto"></span></div></header>
+  <button id="sound"></button>
+  <div id="mid">
+    <div id="lft"><div id="speed" dir="ltr"><strong id="v">0</strong><span data-t="kmh">km/h</span></div><div id="lim" hidden></div><button id="park" hidden><b>P</b><span data-t="lot">Parking</span></button></div>
+    <div id="ctr"><div id="alert" hidden><span id="aicon"></span><b id="atext"></b><span id="adist" dir="ltr"></span></div><div id="tip" hidden></div></div>
+    <div id="rail" aria-hidden="true"><i id="ahead"></i><span id="marks"></span><b id="here"></b></div>
+  </div>
+  <div id="low"><button id="flat"></button><b id="street" dir="auto"></b><button id="whole"></button></div>
+  <div id="addm" hidden></div>
+  <div id="dash"><button id="end"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button><div id="trip"><strong id="eta"></strong><span id="arr"></span></div><button id="plus"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><p id="simnote" data-t="preview" hidden></p></div>
+</section>
+<p id="toast" role="status" hidden></p>
+<div id="load"><p data-t="loading">Drawing the map</p><progress id="bar" max="100" value="2"></progress></div>
+<script src="lib/maplibre-gl.js"></script>
+<script src="text.js"></script>
+<script src="route.js"></script>
+<script src="scene.js"></script>
+<script src="voice.js"></script>
+<script src="config.js"></script>
+<script src="phone-store.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
